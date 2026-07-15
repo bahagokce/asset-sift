@@ -64,6 +64,7 @@ The base scanner is deliberately generic. Site-specific adapters are user-trigge
 
 - Chrome internal pages, the Chrome Web Store, and some protected browser pages cannot be scanned.
 - DRM-protected, encrypted, segmented, or blob-backed streams are not bypassed.
+- YouTube watch pages expose thumbnails, while video downloads remain in YouTube's official Download/Premium or Studio flows; runtime `blob:` player URLs are intentionally hidden.
 - Some CDNs require short-lived URLs, cookies, or referrer headers and may reject a direct download.
 - Infinite-scroll sites may require you to scroll first and scan again.
 - Instagram may change or withhold Reel metadata; when that happens, the adapter reports that no direct URL was exposed instead of attempting to bypass the site.

@@ -144,6 +144,27 @@ describe("popup UI", () => {
     expect(document.getElementById("scan-summary")?.textContent).toBe("1 image · 1 video");
     expect(executeScript).toHaveBeenCalledTimes(2);
   });
+
+  it("explains YouTube's official download boundary without offering a broken blob download", async () => {
+    const youtubeResult: ScanResult = {
+      pageTitle: "Fixture video",
+      pageUrl: "https://www.youtube.com/watch?v=fixture",
+      items: [fixtureItems[0]!],
+      linkedPages: [],
+      scannedElements: 60
+    };
+    stubChrome({ tabUrl: youtubeResult.pageUrl, scanResult: youtubeResult });
+
+    await import("../src/popup");
+    await vi.waitFor(() => expect(document.getElementById("site-scan-title")?.textContent).toBe("YouTube streaming"));
+
+    const notice = document.getElementById("site-scan-button") as HTMLButtonElement;
+    expect(notice.hidden).toBe(false);
+    expect(notice.disabled).toBe(true);
+    expect(notice.dataset.mode).toBe("info");
+    expect(document.getElementById("site-scan-copy")?.textContent).toContain("YouTube Download or Studio");
+    expect(document.getElementById("site-scan-action")?.textContent).toBe("Official only");
+  });
 });
 
 function popupBody(): string {

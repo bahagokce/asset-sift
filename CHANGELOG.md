@@ -2,6 +2,18 @@
 
 All notable changes to Asset Sift are documented here.
 
+## [0.2.2] - 2026-07-15
+
+### Fixed
+
+- Removes runtime `blob:` URLs that cannot be downloaded by the extension service worker.
+- Prevents YouTube player blobs from appearing as working video downloads.
+
+### Added
+
+- Shows a clear YouTube watch-page notice directing users to YouTube's official Download/Premium or Studio flows.
+- Adds YouTube-specific scanner and popup tests, bringing the suite to 25 tests.
+
 ## [0.2.1] - 2026-07-15
 
 ### Added

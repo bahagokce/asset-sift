@@ -21,7 +21,9 @@ export function scanPage(): ScanResult {
 
     try {
       const parsed = new URL(trimmed, document.baseURI);
-      if (!["http:", "https:", "data:", "blob:"].includes(parsed.protocol)) return null;
+      // Blob URLs belong to the page's runtime and cannot be downloaded later
+      // by the extension service worker, so presenting them is misleading.
+      if (!["http:", "https:", "data:"].includes(parsed.protocol)) return null;
       return parsed.href;
     } catch {
       return null;

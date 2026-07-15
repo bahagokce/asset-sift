@@ -31,6 +31,7 @@ const elements = {
   siteScan: getElement<HTMLButtonElement>("site-scan-button"),
   siteScanAction: getElement<HTMLElement>("site-scan-action"),
   siteScanCopy: getElement<HTMLElement>("site-scan-copy"),
+  siteScanTitle: getElement<HTMLElement>("site-scan-title"),
   siteName: getElement<HTMLElement>("site-name"),
   toast: getElement<HTMLElement>("toast"),
   totalBadge: getElement<HTMLElement>("total-badge")
@@ -41,6 +42,7 @@ let linkedPages: LinkedPage[] = [];
 let selectedIds = new Set<string>();
 let activeFilter: Filter = "all";
 let activeTabId: number | undefined;
+let currentPageUrl = "";
 let query = "";
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -97,13 +99,14 @@ async function scanActivePage(): Promise<void> {
 function applyScanResult(result: ScanResult): void {
   items = result.items;
   linkedPages = result.linkedPages ?? [];
+  currentPageUrl = result.pageUrl;
   selectedIds = new Set();
   query = "";
   elements.search.value = "";
   elements.siteName.textContent = hostnameFromUrl(result.pageUrl);
   updateCounts();
   configureSiteScan();
-  elements.controls.hidden = items.length === 0 && linkedPages.length === 0;
+  elements.controls.hidden = items.length === 0 && linkedPages.length === 0 && !isYouTubeWatchUrl(currentPageUrl);
   elements.loadingState.hidden = true;
 
   if (items.length === 0) {
@@ -121,6 +124,7 @@ function applyScanResult(result: ScanResult): void {
 function setLoadingState(): void {
   items = [];
   linkedPages = [];
+  currentPageUrl = "";
   selectedIds.clear();
   elements.controls.hidden = true;
   elements.mediaGrid.hidden = true;
@@ -360,10 +364,27 @@ async function scanLinkedPages(): Promise<void> {
 
 function configureSiteScan(): void {
   const reelCount = linkedPages.filter((page) => page.kind === "instagram-reel").length;
-  elements.siteScan.hidden = reelCount === 0;
-  elements.siteScan.disabled = false;
-  elements.siteScanAction.textContent = "Find videos";
-  elements.siteScanCopy.textContent = `${reelCount} linked Reel${reelCount === 1 ? "" : "s"} · user-triggered check`;
+  if (reelCount > 0) {
+    elements.siteScan.hidden = false;
+    elements.siteScan.disabled = false;
+    elements.siteScan.dataset.mode = "action";
+    elements.siteScanTitle.textContent = "Reels detected";
+    elements.siteScanAction.textContent = "Find videos";
+    elements.siteScanCopy.textContent = `${reelCount} linked Reel${reelCount === 1 ? "" : "s"} · user-triggered check`;
+    return;
+  }
+
+  if (isYouTubeWatchUrl(currentPageUrl)) {
+    elements.siteScan.hidden = false;
+    elements.siteScan.disabled = true;
+    elements.siteScan.dataset.mode = "info";
+    elements.siteScanTitle.textContent = "YouTube streaming";
+    elements.siteScanCopy.textContent = "Thumbnails only · use YouTube Download or Studio for video";
+    elements.siteScanAction.textContent = "Official only";
+    return;
+  }
+
+  elements.siteScan.hidden = true;
 }
 
 function updateCounts(): void {
@@ -428,6 +449,16 @@ function createDownloadIcon(): SVGElement {
 
 function isScannableUrl(url: string): boolean {
   return /^(https?|file):/i.test(url);
+}
+
+function isYouTubeWatchUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const isYouTube = parsed.hostname === "youtube.com" || parsed.hostname.endsWith(".youtube.com");
+    return isYouTube && parsed.pathname === "/watch";
+  } catch {
+    return false;
+  }
 }
 
 function getElement<T extends HTMLElement>(id: string): T {

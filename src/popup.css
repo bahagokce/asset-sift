@@ -216,6 +216,21 @@ h1 {
   opacity: 0.72;
 }
 
+.site-scan-button[data-mode="info"] {
+  background: var(--paper-deep);
+  cursor: default;
+  opacity: 1;
+}
+
+.site-scan-button[data-mode="info"] .site-scan-icon {
+  background: #cc3428;
+}
+
+.site-scan-button[data-mode="info"] .site-scan-action {
+  color: var(--muted);
+  text-decoration: none;
+}
+
 .site-scan-icon {
   display: grid;
   width: 31px;

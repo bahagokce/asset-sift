@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Asset Sift — Media Scraper",
   "short_name": "Asset Sift",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Find, preview, select, and download images and videos from the page you are viewing.",
   "permissions": ["activeTab", "scripting", "downloads"],
   "action": {
