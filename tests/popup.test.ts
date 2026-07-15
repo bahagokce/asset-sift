@@ -148,7 +148,7 @@ describe("popup UI", () => {
   it("explains YouTube's official download boundary without offering a broken blob download", async () => {
     const youtubeResult: ScanResult = {
       pageTitle: "Fixture video",
-      pageUrl: "https://www.youtube.com/watch?v=fixture",
+      pageUrl: "https://www.youtube.com/shorts/fixture",
       items: [fixtureItems[0]!],
       linkedPages: [],
       scannedElements: 60
@@ -164,6 +164,15 @@ describe("popup UI", () => {
     expect(notice.dataset.mode).toBe("info");
     expect(document.getElementById("site-scan-copy")?.textContent).toContain("YouTube Download or Studio");
     expect(document.getElementById("site-scan-action")?.textContent).toBe("Official only");
+
+    click('[data-filter="video"]');
+    expect(document.getElementById("empty-title")?.textContent).toBe("YouTube stream isn’t a file");
+    expect(document.getElementById("empty-copy")?.textContent).toContain("adaptive streaming");
+    expect(document.getElementById("empty-rescan-button")?.textContent).toBe("Show thumbnails");
+
+    click("#empty-rescan-button");
+    expect(document.querySelectorAll(".media-card")).toHaveLength(1);
+    expect(document.querySelector('[data-filter="image"]')?.classList.contains("is-active")).toBe(true);
   });
 });
 

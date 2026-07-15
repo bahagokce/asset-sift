@@ -11,8 +11,16 @@ export function scanPage(): ScanResult {
   const videoExtensions = /\.(?:m4v|mkv|mov|mp4|mpe?g|ogv|webm)(?:$|[?#])/i;
   const pageHost = location.hostname;
   const isInstagramPage = pageHost === "instagram.com" || pageHost.endsWith(".instagram.com");
+  const isYouTubePage = pageHost === "youtube.com" || pageHost.endsWith(".youtube.com");
   const currentPathSegments = location.pathname.split("/").filter(Boolean);
   const isInstagramReelsGrid = isInstagramPage && currentPathSegments.includes("reels");
+  const youtubeVideoId = isYouTubePage
+    ? location.pathname === "/watch"
+      ? new URL(location.href).searchParams.get("v")
+      : currentPathSegments[0] === "shorts"
+        ? currentPathSegments[1] ?? null
+        : null
+    : null;
 
   const normalizeUrl = (rawUrl: string | null | undefined): string | null => {
     if (!rawUrl) return null;
@@ -195,10 +203,31 @@ export function scanPage(): ScanResult {
     return areaB - areaA;
   });
 
+  const pageItems = youtubeVideoId
+    ? sortedItems
+        .filter((item) => {
+          if (item.kind !== "image") return false;
+          try {
+            const url = new URL(item.url);
+            const isThumbnailHost =
+              url.hostname === "i.ytimg.com" ||
+              url.hostname === "img.youtube.com" ||
+              url.hostname.endsWith(".ytimg.com");
+            if (!isThumbnailHost) return false;
+            const segments = url.pathname.split("/").filter(Boolean);
+            const mediaIndex = segments.findIndex((segment) => segment === "vi" || segment === "vi_webp");
+            return mediaIndex >= 0 && segments[mediaIndex + 1] === youtubeVideoId;
+          } catch {
+            return false;
+          }
+        })
+        .slice(0, 8)
+    : sortedItems;
+
   return {
     pageTitle: document.title,
     pageUrl: location.href,
-    items: sortedItems,
+    items: pageItems,
     linkedPages: [...linkedPages.values()].slice(0, 24),
     scannedElements: allElements.length
   };

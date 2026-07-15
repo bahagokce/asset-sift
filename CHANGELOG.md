@@ -2,6 +2,18 @@
 
 All notable changes to Asset Sift are documented here.
 
+## [0.2.3] - 2026-07-15
+
+### Fixed
+
+- Recognizes YouTube Shorts pages in the YouTube-specific interface.
+- Filters YouTube watch and Shorts results to thumbnails belonging to the current video, removing recommendation, avatar, and ad noise.
+- Replaces the generic empty Videos state on YouTube with an explicit adaptive-streaming explanation and a one-click return to thumbnails.
+
+### Verified
+
+- Adds Shorts, watch-page filtering, and YouTube empty-state coverage.
+
 ## [0.2.2] - 2026-07-15
 
 ### Fixed

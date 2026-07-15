@@ -106,7 +106,7 @@ function applyScanResult(result: ScanResult): void {
   elements.siteName.textContent = hostnameFromUrl(result.pageUrl);
   updateCounts();
   configureSiteScan();
-  elements.controls.hidden = items.length === 0 && linkedPages.length === 0 && !isYouTubeWatchUrl(currentPageUrl);
+  elements.controls.hidden = items.length === 0 && linkedPages.length === 0 && !isYouTubeMediaUrl(currentPageUrl);
   elements.loadingState.hidden = true;
 
   if (items.length === 0) {
@@ -162,12 +162,24 @@ function renderGrid(): void {
 
   if (visible.length === 0) {
     elements.mediaGrid.hidden = true;
-    showEmpty(
-      "No matching media",
-      query ? "Try a different search or switch the media filter." : "This page has no media in the selected category."
-    );
-    elements.emptyRescan.textContent = "Clear filters";
-    elements.emptyRescan.onclick = () => clearFilters();
+    if (activeFilter === "video" && !query && isYouTubeMediaUrl(currentPageUrl)) {
+      showEmpty(
+        "YouTube stream isn’t a file",
+        "This player uses adaptive streaming. Use YouTube Download/Premium or Studio for the video."
+      );
+      elements.emptyRescan.textContent = "Show thumbnails";
+      elements.emptyRescan.onclick = () => {
+        setActiveFilter("image");
+        renderGrid();
+      };
+    } else {
+      showEmpty(
+        "No matching media",
+        query ? "Try a different search or switch the media filter." : "This page has no media in the selected category."
+      );
+      elements.emptyRescan.textContent = "Clear filters";
+      elements.emptyRescan.onclick = () => clearFilters();
+    }
   } else {
     elements.emptyState.hidden = true;
     elements.mediaGrid.hidden = false;
@@ -374,12 +386,12 @@ function configureSiteScan(): void {
     return;
   }
 
-  if (isYouTubeWatchUrl(currentPageUrl)) {
+  if (isYouTubeMediaUrl(currentPageUrl)) {
     elements.siteScan.hidden = false;
     elements.siteScan.disabled = true;
     elements.siteScan.dataset.mode = "info";
     elements.siteScanTitle.textContent = "YouTube streaming";
-    elements.siteScanCopy.textContent = "Thumbnails only · use YouTube Download or Studio for video";
+    elements.siteScanCopy.textContent = "Current video thumbnails only · use YouTube Download or Studio for video";
     elements.siteScanAction.textContent = "Official only";
     return;
   }
@@ -451,11 +463,13 @@ function isScannableUrl(url: string): boolean {
   return /^(https?|file):/i.test(url);
 }
 
-function isYouTubeWatchUrl(url: string): boolean {
+function isYouTubeMediaUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
     const isYouTube = parsed.hostname === "youtube.com" || parsed.hostname.endsWith(".youtube.com");
-    return isYouTube && parsed.pathname === "/watch";
+    const isWatch = parsed.pathname === "/watch" && Boolean(parsed.searchParams.get("v"));
+    const isShort = /^\/shorts\/[^/]+\/?$/.test(parsed.pathname);
+    return isYouTube && (isWatch || isShort);
   } catch {
     return false;
   }
