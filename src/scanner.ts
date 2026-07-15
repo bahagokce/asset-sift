@@ -90,7 +90,7 @@ export function scanPage(): ScanResult {
     "data-flickity-lazyload"
   ];
 
-  for (const image of document.images) {
+  for (const image of document.querySelectorAll<HTMLImageElement>("img")) {
     const label = image.alt || image.title || "Image";
     add(image.currentSrc || image.src, "image", "element", {
       width: image.naturalWidth || image.width,
@@ -112,7 +112,7 @@ export function scanPage(): ScanResult {
       height: video.videoHeight || video.clientHeight,
       label
     });
-    add(video.poster, "image", "poster", {
+    add(video.poster || video.getAttribute("poster"), "image", "poster", {
       width: video.videoWidth,
       height: video.videoHeight,
       label: `${label} poster`
@@ -169,4 +169,3 @@ export function scanPage(): ScanResult {
     scannedElements: allElements.length
   };
 }
-
