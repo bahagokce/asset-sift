@@ -9,7 +9,6 @@ All notable changes to Asset Sift are documented here.
 - DOM integration tests for elements, lazy-loaded images, responsive sources, videos, posters, CSS backgrounds, metadata, direct links, deduplication, and Chrome-style function serialization.
 - Popup interaction tests covering scan results, filtering, search, selection, downloads, and protected-page errors.
 - Background queue, permission-minimization, manifest, CSP, icon, and packaging tests.
-- GitHub Actions verification for every push and pull request.
 
 ### Fixed
 
@@ -20,4 +19,3 @@ All notable changes to Asset Sift are documented here.
 ## [0.1.0] - 2026-07-15
 
 - Initial public release.
-

@@ -1,7 +1,5 @@
 # Asset Sift
 
-[![CI](https://github.com/bahagokce/asset-sift/actions/workflows/ci.yml/badge.svg)](https://github.com/bahagokce/asset-sift/actions/workflows/ci.yml)
-
 Asset Sift is a privacy-first Chrome extension that finds images and videos on the page you are viewing, presents them in a focused gallery, and lets you download only what you need.
 
 ![Asset Sift icon](assets/icon.svg)
