@@ -1,5 +1,13 @@
-import { scanPage } from "./scanner";
-import type { DownloadRequest, DownloadResponse, MediaItem, MediaKind, ScanResult } from "./types";
+import { scanInstagramReels, scanPage } from "./scanner";
+import type {
+  DownloadRequest,
+  DownloadResponse,
+  LinkedPage,
+  MediaItem,
+  MediaKind,
+  ScanResult,
+  SiteScanResult
+} from "./types";
 import { formatDimensions, hostnameFromUrl } from "./utils";
 
 type Filter = "all" | MediaKind;
@@ -20,14 +28,19 @@ const elements = {
   selectedCount: getElement<HTMLElement>("selected-count"),
   selectionBar: getElement<HTMLElement>("selection-bar"),
   selectVisible: getElement<HTMLButtonElement>("select-visible-button"),
+  siteScan: getElement<HTMLButtonElement>("site-scan-button"),
+  siteScanAction: getElement<HTMLElement>("site-scan-action"),
+  siteScanCopy: getElement<HTMLElement>("site-scan-copy"),
   siteName: getElement<HTMLElement>("site-name"),
   toast: getElement<HTMLElement>("toast"),
   totalBadge: getElement<HTMLElement>("total-badge")
 };
 
 let items: MediaItem[] = [];
+let linkedPages: LinkedPage[] = [];
 let selectedIds = new Set<string>();
 let activeFilter: Filter = "all";
+let activeTabId: number | undefined;
 let query = "";
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -38,6 +51,7 @@ elements.search.addEventListener("input", () => {
   renderGrid();
 });
 elements.selectVisible.addEventListener("click", toggleVisibleSelection);
+elements.siteScan.addEventListener("click", () => void scanLinkedPages());
 elements.downloadSelected.addEventListener("click", () => {
   const selectedItems = items.filter((item) => selectedIds.has(item.id));
   void requestDownloads(selectedItems);
@@ -60,6 +74,7 @@ async function scanActivePage(): Promise<void> {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (!tab?.id || !tab.url) throw new Error("The active tab is unavailable.");
+    activeTabId = tab.id;
 
     elements.siteName.textContent = hostnameFromUrl(tab.url);
     if (!isScannableUrl(tab.url)) {
@@ -81,16 +96,14 @@ async function scanActivePage(): Promise<void> {
 
 function applyScanResult(result: ScanResult): void {
   items = result.items;
+  linkedPages = result.linkedPages ?? [];
   selectedIds = new Set();
   query = "";
   elements.search.value = "";
   elements.siteName.textContent = hostnameFromUrl(result.pageUrl);
-  elements.totalBadge.textContent = String(items.length);
-
-  const imageCount = items.filter((item) => item.kind === "image").length;
-  const videoCount = items.length - imageCount;
-  elements.scanSummary.textContent = `${imageCount} image${imageCount === 1 ? "" : "s"} · ${videoCount} video${videoCount === 1 ? "" : "s"}`;
-  elements.controls.hidden = items.length === 0;
+  updateCounts();
+  configureSiteScan();
+  elements.controls.hidden = items.length === 0 && linkedPages.length === 0;
   elements.loadingState.hidden = true;
 
   if (items.length === 0) {
@@ -107,12 +120,14 @@ function applyScanResult(result: ScanResult): void {
 
 function setLoadingState(): void {
   items = [];
+  linkedPages = [];
   selectedIds.clear();
   elements.controls.hidden = true;
   elements.mediaGrid.hidden = true;
   elements.emptyState.hidden = true;
   elements.loadingState.hidden = false;
   elements.selectionBar.hidden = true;
+  elements.siteScan.hidden = true;
   elements.rescan.disabled = true;
   elements.scanSummary.textContent = "Sifting the visible page…";
   elements.totalBadge.textContent = "—";
@@ -280,6 +295,81 @@ function clearFilters(): void {
   renderGrid();
 }
 
+async function scanLinkedPages(): Promise<void> {
+  if (!activeTabId || linkedPages.length === 0 || elements.siteScan.disabled) return;
+
+  elements.siteScan.disabled = true;
+  elements.siteScanAction.textContent = "Checking…";
+  elements.siteScanCopy.textContent = `Opening ${linkedPages.length} linked Reel${linkedPages.length === 1 ? "" : "s"} in the background`;
+
+  try {
+    const [injection] = await chrome.scripting.executeScript({
+      target: { tabId: activeTabId },
+      func: scanInstagramReels,
+      args: [linkedPages]
+    });
+    const result = injection?.result as SiteScanResult | undefined;
+    if (!result) throw new Error("Instagram did not return a scan result.");
+
+    const existing = new Map(items.map((item) => [`${item.kind}:${item.url}`, item]));
+    let added = 0;
+    for (const item of result.items) {
+      const key = `${item.kind}:${item.url}`;
+      if (!existing.has(key)) added += 1;
+      existing.set(key, item);
+    }
+    items = [...existing.values()];
+    updateCounts();
+
+    if (added > 0) {
+      linkedPages = [];
+      elements.siteScan.hidden = true;
+      setActiveFilter("video");
+      renderGrid();
+      showToast(`${added} Reel video${added === 1 ? "" : "s"} found`);
+      return;
+    }
+
+    if (result.failed > 0) {
+      elements.siteScanCopy.textContent = `${result.failed} Reel page${result.failed === 1 ? " was" : "s were"} blocked by Instagram`;
+      elements.siteScanAction.textContent = "Retry";
+      showToast("Instagram did not expose a downloadable video URL");
+    } else {
+      linkedPages = [];
+      elements.siteScan.hidden = true;
+      showToast("No direct Reel video URLs were exposed");
+    }
+  } catch {
+    elements.siteScanCopy.textContent = "Instagram blocked the linked-page check";
+    elements.siteScanAction.textContent = "Retry";
+    showToast("Reel pages could not be checked");
+  } finally {
+    elements.siteScan.disabled = false;
+  }
+}
+
+function configureSiteScan(): void {
+  const reelCount = linkedPages.filter((page) => page.kind === "instagram-reel").length;
+  elements.siteScan.hidden = reelCount === 0;
+  elements.siteScan.disabled = false;
+  elements.siteScanAction.textContent = "Find videos";
+  elements.siteScanCopy.textContent = `${reelCount} linked Reel${reelCount === 1 ? "" : "s"} · user-triggered check`;
+}
+
+function updateCounts(): void {
+  const imageCount = items.filter((item) => item.kind === "image").length;
+  const videoCount = items.length - imageCount;
+  elements.totalBadge.textContent = String(items.length);
+  elements.scanSummary.textContent = `${imageCount} image${imageCount === 1 ? "" : "s"} · ${videoCount} video${videoCount === 1 ? "" : "s"}`;
+}
+
+function setActiveFilter(filter: Filter): void {
+  activeFilter = filter;
+  document.querySelectorAll<HTMLButtonElement>(".filter-button").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.filter === filter);
+  });
+}
+
 async function requestDownloads(downloadItems: MediaItem[]): Promise<void> {
   if (downloadItems.length === 0) return;
 
@@ -309,6 +399,7 @@ function sourceLabel(source: MediaItem["source"]): string {
     link: "Link",
     metadata: "Meta",
     poster: "Poster",
+    "site-adapter": "Instagram",
     "source-set": "Hi-res"
   };
   return labels[source];

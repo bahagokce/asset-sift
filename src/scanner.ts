@@ -1,4 +1,4 @@
-import type { MediaItem, MediaKind, MediaSource, ScanResult } from "./types";
+import type { LinkedPage, MediaItem, MediaKind, MediaSource, ScanResult, SiteScanResult } from "./types";
 
 /**
  * Runs inside the active page. Keep every runtime helper nested in this function:
@@ -6,6 +6,7 @@ import type { MediaItem, MediaKind, MediaSource, ScanResult } from "./types";
  */
 export function scanPage(): ScanResult {
   const items = new Map<string, MediaItem>();
+  const linkedPages = new Map<string, LinkedPage>();
   const imageExtensions = /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)(?:$|[?#])/i;
   const videoExtensions = /\.(?:m4v|mkv|mov|mp4|mpe?g|ogv|webm)(?:$|[?#])/i;
 
@@ -154,6 +155,28 @@ export function scanPage(): ScanResult {
     const href = anchor.href;
     if (imageExtensions.test(href)) add(href, "image", "link", { label: anchor.textContent || "Linked image" });
     if (videoExtensions.test(href)) add(href, "video", "link", { label: anchor.textContent || "Linked video" });
+
+    try {
+      const url = new URL(href);
+      const isInstagram = url.hostname === "instagram.com" || url.hostname.endsWith(".instagram.com");
+      const segments = url.pathname.split("/").filter(Boolean);
+      const reelIndex = segments.indexOf("reel");
+      if (isInstagram && reelIndex >= 0 && segments[reelIndex + 1]) {
+        url.search = "";
+        url.hash = "";
+        const image = anchor.querySelector<HTMLImageElement>("img");
+        const label = image?.alt || anchor.getAttribute("aria-label") || anchor.title || "Instagram Reel";
+        if (!linkedPages.has(url.href)) {
+          linkedPages.set(url.href, {
+            url: url.href,
+            kind: "instagram-reel",
+            label: label.trim().slice(0, 120)
+          });
+        }
+      }
+    } catch {
+      // Ignore malformed links; direct media discovery above is unaffected.
+    }
   }
 
   const sortedItems = [...items.values()].sort((a, b) => {
@@ -166,6 +189,126 @@ export function scanPage(): ScanResult {
     pageTitle: document.title,
     pageUrl: location.href,
     items: sortedItems,
+    linkedPages: [...linkedPages.values()].slice(0, 24),
     scannedElements: allElements.length
+  };
+}
+
+/**
+ * Runs on demand inside an Instagram tab. It checks only Reel pages already
+ * linked from the visible profile grid and never crosses the current origin.
+ */
+export async function scanInstagramReels(pages: LinkedPage[]): Promise<SiteScanResult> {
+  const items = new Map<string, MediaItem>();
+  const candidates = pages.slice(0, 24).filter((page) => {
+    try {
+      const url = new URL(page.url);
+      const sameOrigin = url.origin === location.origin;
+      const isInstagram = url.hostname === "instagram.com" || url.hostname.endsWith(".instagram.com");
+      return page.kind === "instagram-reel" && sameOrigin && isInstagram && url.protocol === "https:";
+    } catch {
+      return false;
+    }
+  });
+
+  let cursor = 0;
+  let failed = 0;
+
+  const makeId = (value: string): string => {
+    let hash = 2166136261;
+    for (let index = 0; index < value.length; index += 1) {
+      hash ^= value.charCodeAt(index);
+      hash = Math.imul(hash, 16777619);
+    }
+    return (hash >>> 0).toString(36);
+  };
+
+  const decodeJsonString = (value: string): string | null => {
+    try {
+      return JSON.parse(`"${value}"`) as string;
+    } catch {
+      return null;
+    }
+  };
+
+  const addVideo = (rawUrl: string | null | undefined, page: LinkedPage, width?: number, height?: number): void => {
+    if (!rawUrl) return;
+    try {
+      const url = new URL(rawUrl.replace(/&amp;/g, "&"), page.url);
+      if (!["http:", "https:"].includes(url.protocol)) return;
+      const key = `video:${url.href}`;
+      if (items.has(key)) return;
+      items.set(key, {
+        id: makeId(key),
+        url: url.href,
+        kind: "video",
+        source: "site-adapter",
+        width: width && width > 0 ? Math.round(width) : null,
+        height: height && height > 0 ? Math.round(height) : null,
+        label: page.label === "Instagram Reel" ? page.label : `Reel · ${page.label}`.slice(0, 120)
+      });
+    } catch {
+      // Ignore malformed or incomplete media URLs.
+    }
+  };
+
+  const inspectPage = async (page: LinkedPage): Promise<void> => {
+    try {
+      const response = await fetch(page.url, {
+        credentials: "include",
+        headers: { Accept: "text/html" },
+        redirect: "follow"
+      });
+      if (!response.ok) throw new Error(`Instagram returned ${response.status}`);
+
+      const html = await response.text();
+      const parsed = new DOMParser().parseFromString(html, "text/html");
+      const width = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:width"]')?.content) || undefined;
+      const height = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:height"]')?.content) || undefined;
+
+      for (const selector of [
+        'meta[property="og:video"]',
+        'meta[property="og:video:url"]',
+        'meta[property="og:video:secure_url"]'
+      ]) {
+        for (const meta of parsed.querySelectorAll<HTMLMetaElement>(selector)) {
+          addVideo(meta.content, page, width, height);
+        }
+      }
+
+      for (const video of parsed.querySelectorAll<HTMLVideoElement>("video")) {
+        addVideo(video.currentSrc || video.src || video.getAttribute("src"), page, video.videoWidth, video.videoHeight);
+        for (const source of video.querySelectorAll<HTMLSourceElement>("source")) {
+          addVideo(source.src || source.getAttribute("src"), page);
+        }
+      }
+
+      const encodedUrlPattern = /"(?:video_url|videoUrl|playback_url|contentUrl)"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+      for (const match of html.matchAll(encodedUrlPattern)) {
+        const decoded = decodeJsonString(match[1] ?? "");
+        if (decoded && (/\.mp4(?:$|[?#])/i.test(decoded) || /video/i.test(decoded))) {
+          addVideo(decoded, page, width, height);
+        }
+      }
+    } catch {
+      failed += 1;
+    }
+  };
+
+  const worker = async (): Promise<void> => {
+    while (cursor < candidates.length) {
+      const page = candidates[cursor];
+      cursor += 1;
+      if (page) await inspectPage(page);
+    }
+  };
+
+  const workerCount = Math.min(3, candidates.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+
+  return {
+    items: [...items.values()],
+    checked: candidates.length,
+    failed
   };
 }

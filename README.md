@@ -12,6 +12,7 @@ Asset Sift is a privacy-first Chrome extension that finds images and videos on t
 - CSS background images
 - Open Graph and Twitter card media
 - Direct image and video links
+- On-demand Instagram Reel video checks for Reel links present in the visible profile grid
 
 Results are deduplicated and sorted by detected resolution, with the largest assets shown first.
 
@@ -57,7 +58,7 @@ src/background.ts          →  owns the durable download queue
 src/utils.ts               →  filename and media URL helpers
 ```
 
-The scanner is deliberately generic. Site-specific adapters can be added later for pages whose media is not represented in the rendered DOM.
+The base scanner is deliberately generic. Site-specific adapters are user-triggered and limited to links already present on the visible page. The Instagram adapter checks up to 24 visible Reel links on the same Instagram origin with a maximum concurrency of three requests.
 
 ## Known limits
 
@@ -65,6 +66,7 @@ The scanner is deliberately generic. Site-specific adapters can be added later f
 - DRM-protected, encrypted, segmented, or blob-backed streams are not bypassed.
 - Some CDNs require short-lived URLs, cookies, or referrer headers and may reject a direct download.
 - Infinite-scroll sites may require you to scroll first and scan again.
+- Instagram may change or withhold Reel metadata; when that happens, the adapter reports that no direct URL was exposed instead of attempting to bypass the site.
 
 Asset Sift is a media discovery tool, not an access-control bypass. Only download media you have permission to use and follow the target site's terms and applicable law.
 

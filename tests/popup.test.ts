@@ -38,6 +38,7 @@ const scanResult: ScanResult = {
   pageTitle: "Fixture page",
   pageUrl: "https://www.example.test/gallery",
   items: fixtureItems,
+  linkedPages: [],
   scannedElements: 42
 };
 
@@ -95,6 +96,51 @@ describe("popup UI", () => {
 
     expect(document.getElementById("empty-copy")?.textContent).toContain("Chrome protects this page");
     expect(executeScript).not.toHaveBeenCalled();
+  });
+
+  it("offers an on-demand Instagram Reel scan and switches to found videos", async () => {
+    const instagramResult: ScanResult = {
+      pageTitle: "Creator reels",
+      pageUrl: "https://www.instagram.com/creator/reels/",
+      items: [fixtureItems[0]!],
+      linkedPages: [
+        {
+          url: "https://www.instagram.com/reel/ABC123/",
+          kind: "instagram-reel",
+          label: "Sunset Reel"
+        }
+      ],
+      scannedElements: 30
+    };
+    const reelVideo: MediaItem = {
+      id: "reel-video",
+      url: "https://scontent.example.test/reel.mp4",
+      kind: "video",
+      source: "site-adapter",
+      width: 1080,
+      height: 1920,
+      label: "Reel · Sunset Reel"
+    };
+    const executeScript = vi
+      .fn()
+      .mockResolvedValueOnce([{ result: instagramResult }])
+      .mockResolvedValueOnce([{ result: { items: [reelVideo], checked: 1, failed: 0 } }]);
+    stubChrome({
+      tabUrl: instagramResult.pageUrl,
+      scanResult: instagramResult,
+      executeScript
+    });
+
+    await import("../src/popup");
+    await vi.waitFor(() => expect((document.getElementById("site-scan-button") as HTMLElement).hidden).toBe(false));
+    expect(document.getElementById("site-scan-copy")?.textContent).toContain("1 linked Reel");
+
+    click("#site-scan-button");
+    await vi.waitFor(() => expect(document.querySelectorAll(".media-card")).toHaveLength(1));
+    expect(document.querySelector(".card-title")?.textContent).toBe("Reel · Sunset Reel");
+    expect(document.querySelector('[data-filter="video"]')?.classList.contains("is-active")).toBe(true);
+    expect(document.getElementById("scan-summary")?.textContent).toBe("1 image · 1 video");
+    expect(executeScript).toHaveBeenCalledTimes(2);
   });
 });
 

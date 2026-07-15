@@ -2,6 +2,21 @@
 
 All notable changes to Asset Sift are documented here.
 
+## [0.2.0] - 2026-07-15
+
+### Added
+
+- Detects Instagram Reel links already present in visible profile grids.
+- Offers a user-triggered **Find videos** action without adding permanent host permissions.
+- Extracts direct Reel video URLs from Open Graph metadata and encoded Instagram page data.
+- Limits Instagram checks to 24 visible links with three concurrent same-origin requests.
+- Adds Instagram adapter and popup-flow coverage, bringing the suite to 22 tests.
+
+### Changed
+
+- Automatically switches to the Videos filter after Reel videos are discovered.
+- Keeps the best available Reel label when Instagram renders duplicate links.
+
 ## [0.1.1] - 2026-07-15
 
 ### Added

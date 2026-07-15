@@ -6,7 +6,14 @@ export type MediaSource =
   | "background"
   | "metadata"
   | "link"
-  | "poster";
+  | "poster"
+  | "site-adapter";
+
+export interface LinkedPage {
+  url: string;
+  kind: "instagram-reel";
+  label: string;
+}
 
 export interface MediaItem {
   id: string;
@@ -22,7 +29,14 @@ export interface ScanResult {
   pageTitle: string;
   pageUrl: string;
   items: MediaItem[];
+  linkedPages: LinkedPage[];
   scannedElements: number;
+}
+
+export interface SiteScanResult {
+  items: MediaItem[];
+  checked: number;
+  failed: number;
 }
 
 export interface DownloadRequest {
@@ -36,4 +50,3 @@ export interface DownloadResponse {
   failed: number;
   error?: string;
 }
-

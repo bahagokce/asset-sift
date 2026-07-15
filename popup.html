@@ -39,6 +39,19 @@
       </section>
 
       <section id="controls" class="controls" hidden>
+        <button id="site-scan-button" class="site-scan-button" type="button" hidden>
+          <span class="site-scan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="m9 7 8 5-8 5V7Z" />
+            </svg>
+          </span>
+          <span class="site-scan-text">
+            <strong>Reels detected</strong>
+            <small id="site-scan-copy">Check linked posts for video files</small>
+          </span>
+          <span id="site-scan-action" class="site-scan-action">Find videos</span>
+        </button>
+
         <label class="search-box" for="search-input">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="11" cy="11" r="6.5" />
@@ -96,4 +109,3 @@
     <script type="module" src="/src/popup.ts"></script>
   </body>
 </html>
-
