@@ -1,0 +1,60 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.zip
+*.crx
+*.pem
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.secret
+secrets/
+credentials/
+
+# Logs and debug captures
+*.log
+*-debug.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+browser-trace/
+traces/
+screenshots/
+captures/
+
+# Scraped/downloaded user data
+downloads/
+scraped-data/
+exports/
+user-data/
+profiles/
+*.har
+
+# Test and tool caches
+.cache/
+.vite/
+.vitest/
+.eslintcache
+playwright-report/
+test-results/
+
+# Editors and operating systems
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.swo
+
+# AI/tool-local notes and transcripts
+.codex/
+.claude/
+*.session.json
+private-notes/
+

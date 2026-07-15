@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light" />
+    <title>Asset Sift</title>
+    <link rel="stylesheet" href="/src/popup.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="masthead">
+        <div class="brand-lockup" aria-label="Asset Sift">
+          <svg class="brand-mark" viewBox="0 0 42 42" aria-hidden="true">
+            <rect width="42" height="42" rx="11" fill="currentColor" />
+            <path d="M10 12h17.2A4.8 4.8 0 0 1 32 16.8v8.4a4.8 4.8 0 0 1-4.8 4.8H14.8a4.8 4.8 0 0 1-4.8-4.8V12Z" fill="#f5f0e7" />
+            <path d="M10 12h12v9.6a4.8 4.8 0 0 1-4.8 4.8H10V12Z" fill="#f2632a" />
+            <circle cx="27" cy="17" r="2.2" fill="#191918" />
+            <path d="m15 30 6.2-8 3.7 4.3 2.5-3.1 5 6.8H15Z" fill="#191918" />
+          </svg>
+          <div>
+            <p class="eyebrow">MEDIA SCRAPER</p>
+            <h1>Asset Sift</h1>
+          </div>
+        </div>
+        <button id="rescan-button" class="icon-button" type="button" aria-label="Scan page again" title="Scan again">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8.1 8.1 0 1 0-2.4 5.8M20 4v7h-7" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="page-summary" aria-live="polite">
+        <div>
+          <p id="site-name" class="site-name">Current page</p>
+          <p id="scan-summary" class="scan-summary">Preparing the sifter…</p>
+        </div>
+        <span id="total-badge" class="total-badge">—</span>
+      </section>
+
+      <section id="controls" class="controls" hidden>
+        <label class="search-box" for="search-input">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="m16 16 4 4" />
+          </svg>
+          <input id="search-input" type="search" placeholder="Filter by name or URL" autocomplete="off" />
+        </label>
+
+        <div class="filter-row">
+          <div class="segmented-control" role="group" aria-label="Media type">
+            <button class="filter-button is-active" type="button" data-filter="all">All</button>
+            <button class="filter-button" type="button" data-filter="image">Images</button>
+            <button class="filter-button" type="button" data-filter="video">Videos</button>
+          </div>
+          <button id="select-visible-button" class="text-button" type="button">Select all</button>
+        </div>
+      </section>
+
+      <section id="content" class="content" aria-live="polite">
+        <div id="loading-state" class="state-panel loading-state">
+          <div class="sifter" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <p>Reading the visible page</p>
+          <span>Images, videos, backgrounds, and metadata</span>
+        </div>
+
+        <div id="empty-state" class="state-panel empty-state" hidden>
+          <div class="empty-illustration" aria-hidden="true">
+            <span></span><span></span><span></span>
+          </div>
+          <h2 id="empty-title">Nothing surfaced</h2>
+          <p id="empty-copy">Try scrolling through the page to load more media, then scan again.</p>
+          <button id="empty-rescan-button" class="primary-button" type="button">Scan again</button>
+        </div>
+
+        <div id="media-grid" class="media-grid" hidden></div>
+      </section>
+
+      <footer id="selection-bar" class="selection-bar" hidden>
+        <div>
+          <strong id="selected-count">0</strong>
+          <span>selected</span>
+        </div>
+        <button id="download-selected-button" class="download-button" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3v12m-4-4 4 4 4-4M5 20h14" />
+          </svg>
+          Download
+        </button>
+      </footer>
+
+      <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    </main>
+    <script type="module" src="/src/popup.ts"></script>
+  </body>
+</html>
+

@@ -1,0 +1,22 @@
+{
+  "name": "asset-sift",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A privacy-first browser extension for finding and downloading media from the current page.",
+  "scripts": {
+    "dev": "vite build --watch --mode development",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "npm run test && npm run build",
+    "package": "npm run build && cd dist && zip -r ../asset-sift.zip ."
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.0.320",
+    "@types/node": "^22.15.18",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.1.4"
+  }
+}
