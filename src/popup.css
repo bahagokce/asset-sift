@@ -470,22 +470,26 @@ h1 {
 }
 
 .media-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  column-count: 2;
+  column-gap: 10px;
   padding: 2px 20px 20px;
 }
 
 .media-grid:not([hidden]) {
-  display: grid;
+  display: block;
 }
 
 .media-card {
   position: relative;
+  display: inline-block;
+  width: 100%;
   min-width: 0;
+  margin: 0 0 10px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: rgba(255, 253, 248, 0.72);
+  break-inside: avoid;
   cursor: pointer;
   opacity: 0;
   transform: translateY(7px);
@@ -511,7 +515,8 @@ h1 {
 .preview {
   position: relative;
   display: grid;
-  height: 128px;
+  width: 100%;
+  aspect-ratio: var(--media-ratio, 4 / 3);
   overflow: hidden;
   place-items: center;
   background-color: #e8e3d9;
@@ -526,6 +531,8 @@ h1 {
 
 .preview img,
 .preview video {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;

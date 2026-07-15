@@ -188,6 +188,7 @@ function createMediaCard(item: MediaItem, index: number): HTMLElement {
 
   const preview = document.createElement("div");
   preview.className = "preview";
+  applyPreviewRatio(preview, item.width, item.height);
   const media = item.kind === "image" ? document.createElement("img") : document.createElement("video");
   media.src = item.url;
   media.setAttribute("aria-label", item.label);
@@ -195,9 +196,11 @@ function createMediaCard(item: MediaItem, index: number): HTMLElement {
     media.alt = item.label;
     media.loading = "lazy";
     media.referrerPolicy = "no-referrer";
+    media.addEventListener("load", () => applyPreviewRatio(preview, media.naturalWidth, media.naturalHeight));
   } else {
     media.muted = true;
     media.preload = "metadata";
+    media.addEventListener("loadedmetadata", () => applyPreviewRatio(preview, media.videoWidth, media.videoHeight));
   }
   media.addEventListener("error", () => preview.classList.add("is-broken"));
   preview.append(media);
@@ -262,6 +265,13 @@ function getVisibleItems(): MediaItem[] {
     const haystack = `${item.label} ${item.url}`.toLowerCase();
     return matchesKind && (!query || haystack.includes(query));
   });
+}
+
+function applyPreviewRatio(preview: HTMLElement, width: number | null, height: number | null): void {
+  if (!width || !height || width <= 0 || height <= 0) return;
+  const ratio = Math.min(2.2, Math.max(0.5, width / height));
+  preview.style.setProperty("--media-ratio", String(ratio));
+  preview.dataset.aspectRatio = ratio.toFixed(3);
 }
 
 function toggleVisibleSelection(): void {

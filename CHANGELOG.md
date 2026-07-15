@@ -2,6 +2,24 @@
 
 All notable changes to Asset Sift are documented here.
 
+## [0.2.1] - 2026-07-15
+
+### Added
+
+- Recognizes Instagram `/reels/…` links and `/p/…` links found inside a Reels grid.
+- Extracts video URLs nested under `video_versions` JSON metadata.
+- Tries Instagram's same-origin structured-data response when Reel HTML omits video metadata.
+
+### Changed
+
+- Media cards now use their detected aspect ratio in a two-column masonry layout instead of cropping every preview to a fixed height.
+- Preview ratios update from loaded image or video metadata when dimensions were not available during the initial scan.
+- Instagram background assets inside Reel links are labeled as Reel covers.
+
+### Verified
+
+- 23 tests across generic scanning, Instagram variants, popup behavior, downloads, permissions, and packaging.
+
 ## [0.2.0] - 2026-07-15
 
 ### Added

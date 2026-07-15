@@ -9,6 +9,10 @@ export function scanPage(): ScanResult {
   const linkedPages = new Map<string, LinkedPage>();
   const imageExtensions = /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|tiff?|webp)(?:$|[?#])/i;
   const videoExtensions = /\.(?:m4v|mkv|mov|mp4|mpe?g|ogv|webm)(?:$|[?#])/i;
+  const pageHost = location.hostname;
+  const isInstagramPage = pageHost === "instagram.com" || pageHost.endsWith(".instagram.com");
+  const currentPathSegments = location.pathname.split("/").filter(Boolean);
+  const isInstagramReelsGrid = isInstagramPage && currentPathSegments.includes("reels");
 
   const normalizeUrl = (rawUrl: string | null | undefined): string | null => {
     if (!rawUrl) return null;
@@ -129,10 +133,12 @@ export function scanPage(): ScanResult {
     const background = getComputedStyle(element).backgroundImage;
     if (!background || background === "none") continue;
     for (const match of background.matchAll(backgroundUrlPattern)) {
+      const parentLink = element.closest<HTMLAnchorElement>("a[href]");
+      const isReelCover = isInstagramReelsGrid && Boolean(parentLink?.querySelector("img, video, [style*='background']"));
       add(match[2], "image", "background", {
         width: element.clientWidth,
         height: element.clientHeight,
-        label: element.getAttribute("aria-label") || element.title || "Background image"
+        label: element.getAttribute("aria-label") || element.title || (isReelCover ? "Reel cover" : "Background image")
       });
     }
   }
@@ -160,8 +166,10 @@ export function scanPage(): ScanResult {
       const url = new URL(href);
       const isInstagram = url.hostname === "instagram.com" || url.hostname.endsWith(".instagram.com");
       const segments = url.pathname.split("/").filter(Boolean);
-      const reelIndex = segments.indexOf("reel");
-      if (isInstagram && reelIndex >= 0 && segments[reelIndex + 1]) {
+      const contentIndex = segments.findIndex((segment) => segment === "reel" || segment === "reels" || segment === "p");
+      const contentType = segments[contentIndex];
+      const isReelLink = contentType === "reel" || contentType === "reels" || (contentType === "p" && isInstagramReelsGrid);
+      if (isInstagram && isReelLink && contentIndex >= 0 && segments[contentIndex + 1]) {
         url.search = "";
         url.hash = "";
         const image = anchor.querySelector<HTMLImageElement>("img");
@@ -261,33 +269,99 @@ export async function scanInstagramReels(pages: LinkedPage[]): Promise<SiteScanR
       });
       if (!response.ok) throw new Error(`Instagram returned ${response.status}`);
 
-      const html = await response.text();
-      const parsed = new DOMParser().parseFromString(html, "text/html");
-      const width = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:width"]')?.content) || undefined;
-      const height = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:height"]')?.content) || undefined;
+      const extractFromText = (text: string): void => {
+        const parsed = new DOMParser().parseFromString(text, "text/html");
+        const width = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:width"]')?.content) || undefined;
+        const height = Number(parsed.querySelector<HTMLMetaElement>('meta[property="og:video:height"]')?.content) || undefined;
 
-      for (const selector of [
-        'meta[property="og:video"]',
-        'meta[property="og:video:url"]',
-        'meta[property="og:video:secure_url"]'
-      ]) {
-        for (const meta of parsed.querySelectorAll<HTMLMetaElement>(selector)) {
-          addVideo(meta.content, page, width, height);
+        for (const selector of [
+          'meta[property="og:video"]',
+          'meta[property="og:video:url"]',
+          'meta[property="og:video:secure_url"]'
+        ]) {
+          for (const meta of parsed.querySelectorAll<HTMLMetaElement>(selector)) {
+            addVideo(meta.content, page, width, height);
+          }
         }
-      }
 
-      for (const video of parsed.querySelectorAll<HTMLVideoElement>("video")) {
-        addVideo(video.currentSrc || video.src || video.getAttribute("src"), page, video.videoWidth, video.videoHeight);
-        for (const source of video.querySelectorAll<HTMLSourceElement>("source")) {
-          addVideo(source.src || source.getAttribute("src"), page);
+        for (const video of parsed.querySelectorAll<HTMLVideoElement>("video")) {
+          addVideo(video.currentSrc || video.src || video.getAttribute("src"), page, video.videoWidth, video.videoHeight);
+          for (const source of video.querySelectorAll<HTMLSourceElement>("source")) {
+            addVideo(source.src || source.getAttribute("src"), page);
+          }
         }
-      }
 
-      const encodedUrlPattern = /"(?:video_url|videoUrl|playback_url|contentUrl)"\s*:\s*"((?:\\.|[^"\\])*)"/g;
-      for (const match of html.matchAll(encodedUrlPattern)) {
-        const decoded = decodeJsonString(match[1] ?? "");
-        if (decoded && (/\.mp4(?:$|[?#])/i.test(decoded) || /video/i.test(decoded))) {
-          addVideo(decoded, page, width, height);
+        const walkJson = (root: unknown): void => {
+          const queue: Array<{ value: unknown; context: string; videoObject: boolean }> = [
+            { value: root, context: "", videoObject: false }
+          ];
+          let visited = 0;
+          while (queue.length > 0 && visited < 15_000) {
+            const entry = queue.shift();
+            if (!entry) break;
+            visited += 1;
+            if (Array.isArray(entry.value)) {
+              for (const value of entry.value) {
+                queue.push({ value, context: entry.context, videoObject: entry.videoObject });
+              }
+              continue;
+            }
+            if (!entry.value || typeof entry.value !== "object") continue;
+
+            const record = entry.value as Record<string, unknown>;
+            const isVideoObject = entry.videoObject || record["@type"] === "VideoObject";
+            for (const [key, value] of Object.entries(record)) {
+              const isDirectVideoKey = ["video_url", "videoUrl", "playback_url", "content_url", "contentUrl"].includes(key);
+              const isVideoVersionUrl = key === "url" && (entry.context === "video_versions" || isVideoObject);
+              if (typeof value === "string" && (isDirectVideoKey || isVideoVersionUrl)) {
+                addVideo(value, page, width, height);
+              } else if (value && typeof value === "object") {
+                queue.push({ value, context: key, videoObject: isVideoObject || key === "video_versions" });
+              }
+            }
+          }
+        };
+
+        for (const script of parsed.querySelectorAll<HTMLScriptElement>(
+          'script[type="application/json"], script[type="application/ld+json"]'
+        )) {
+          const json = script.textContent?.trim();
+          if (!json || json.length > 3_000_000) continue;
+          try {
+            walkJson(JSON.parse(json));
+          } catch {
+            // Instagram also embeds non-JSON scripts; the encoded scan below handles those.
+          }
+        }
+
+        const searchable = text.replace(/&quot;|&#34;/g, '"').replace(/\\"/g, '"');
+        const encodedUrlPattern = /"(video_url|videoUrl|playback_url|content_url|contentUrl)"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+        for (const match of searchable.matchAll(encodedUrlPattern)) {
+          const key = match[1] ?? "";
+          const decoded = decodeJsonString(match[2] ?? "");
+          const isVideoContent = key !== "contentUrl" && key !== "content_url";
+          if (decoded && (isVideoContent || /\.mp4(?:$|[?#])/i.test(decoded))) {
+            addVideo(decoded, page, width, height);
+          }
+        }
+      };
+
+      const countBefore = items.size;
+      extractFromText(await response.text());
+
+      if (items.size === countBefore) {
+        const dataUrl = new URL(page.url);
+        dataUrl.searchParams.set("__a", "1");
+        dataUrl.searchParams.set("__d", "dis");
+        try {
+          const dataResponse = await fetch(dataUrl.href, {
+            credentials: "include",
+            headers: { Accept: "application/json, text/plain, */*" },
+            redirect: "follow"
+          });
+          if (dataResponse.ok) extractFromText(await dataResponse.text());
+        } catch {
+          // The optional structured-data fallback may be unavailable; HTML scanning still succeeded.
         }
       }
     } catch {

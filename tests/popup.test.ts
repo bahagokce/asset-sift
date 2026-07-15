@@ -62,6 +62,7 @@ describe("popup UI", () => {
     expect(document.getElementById("site-name")?.textContent).toBe("example.test");
     expect(document.getElementById("scan-summary")?.textContent).toBe("2 images · 1 video");
     expect(document.getElementById("total-badge")?.textContent).toBe("3");
+    expect(document.querySelector<HTMLElement>('.preview[data-aspect-ratio="1.778"]')).not.toBeNull();
 
     click('[data-filter="video"]');
     expect(document.querySelectorAll(".media-card")).toHaveLength(1);
@@ -138,6 +139,7 @@ describe("popup UI", () => {
     click("#site-scan-button");
     await vi.waitFor(() => expect(document.querySelectorAll(".media-card")).toHaveLength(1));
     expect(document.querySelector(".card-title")?.textContent).toBe("Reel · Sunset Reel");
+    expect(document.querySelector<HTMLElement>('.preview[data-aspect-ratio="0.563"]')).not.toBeNull();
     expect(document.querySelector('[data-filter="video"]')?.classList.contains("is-active")).toBe(true);
     expect(document.getElementById("scan-summary")?.textContent).toBe("1 image · 1 video");
     expect(executeScript).toHaveBeenCalledTimes(2);
